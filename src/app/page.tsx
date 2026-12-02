@@ -42,7 +42,7 @@ export default async function HomePage() {
   return (
     <>
       <Navbar />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <HomeLanding
           initialProjects={projectsData}
           initialTestimonials={testimonialsData}
@@ -53,33 +53,33 @@ export default async function HomePage() {
           <div>
             <p className="text-2xl font-semibold">Navtej Solartech Energy</p>
             <p className="mt-4 max-w-xs text-sm leading-6 text-white/60">Powering Nashik with clean, reliable solar energy.</p>
-            <a href="https://wa.me/919403277273" target="_blank" rel="noreferrer" className="mt-6 inline-flex rounded-full bg-[#25D366] px-4 py-2.5 text-xs font-bold text-white">
+            <a href="https://wa.me/919403277273" target="_blank" rel="noreferrer" className="mt-6 inline-flex min-h-11 items-center rounded-full bg-[#25D366] px-4 py-2.5 text-xs font-bold text-white">
               WhatsApp us
             </a>
           </div>
           <div>
             <p className="text-xs font-bold uppercase tracking-[.16em] text-[#ffd23f]">Explore</p>
-            <div className="mt-4 grid gap-3 text-sm text-white/65">
-              <a href="#services" className="hover:text-white">Services</a>
-              <Link href="/projects" className="hover:text-white">Projects</Link>
-              <a href="/about" className="hover:text-white">About us</a>
-              <a href="/contact" className="hover:text-white">Contact</a>
+            <div className="mt-4 grid gap-1 text-sm text-white/65">
+              <Link href="/services" className="inline-flex min-h-11 items-center hover:text-white">Services</Link>
+              <Link href="/projects" className="inline-flex min-h-11 items-center hover:text-white">Projects</Link>
+              <Link href="/about" className="inline-flex min-h-11 items-center hover:text-white">About us</Link>
+              <Link href="/contact" className="inline-flex min-h-11 items-center hover:text-white">Contact</Link>
             </div>
           </div>
           <div>
             <p className="text-xs font-bold uppercase tracking-[.16em] text-[#ffd23f]">Services</p>
-            <div className="mt-4 grid gap-3 text-sm text-white/65">
-              <a href="/services" className="hover:text-white">Residential solar</a>
-              <a href="/services" className="hover:text-white">Commercial solar</a>
-              <a href="/services" className="hover:text-white">Maintenance</a>
-              <a href="/calculator" className="hover:text-white">Solar calculator</a>
+            <div className="mt-4 grid gap-1 text-sm text-white/65">
+              <Link href="/services" className="inline-flex min-h-11 items-center hover:text-white">Residential solar</Link>
+              <Link href="/services" className="inline-flex min-h-11 items-center hover:text-white">Commercial solar</Link>
+              <Link href="/services" className="inline-flex min-h-11 items-center hover:text-white">Maintenance</Link>
+              <Link href="/calculator" className="inline-flex min-h-11 items-center hover:text-white">Solar calculator</Link>
             </div>
           </div>
           <div>
             <p className="text-xs font-bold uppercase tracking-[.16em] text-[#ffd23f]">Get in touch</p>
-            <div className="mt-4 grid gap-3 text-sm text-white/65">
-              <a href="tel:+919403277273" className="hover:text-white">+91 94032 77273</a>
-              <a href="mailto:hello@navtejsolartech.in" className="hover:text-white">hello@navtejsolartech.in</a>
+            <div className="mt-4 grid gap-1 text-sm text-white/65">
+              <a href="tel:+919403277273" className="inline-flex min-h-11 items-center hover:text-white">+91 94032 77273</a>
+              <a href="mailto:hello@navtejsolartech.in" className="inline-flex min-h-11 items-center hover:text-white">hello@navtejsolartech.in</a>
               <p>Nashik, Maharashtra</p>
             </div>
           </div>

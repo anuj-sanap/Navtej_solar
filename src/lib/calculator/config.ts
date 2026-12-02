@@ -38,7 +38,7 @@ export const solarCalculatorConfig = {
     longTermProjection: true,
     roofWarningThreshold: true,
     leadDatabaseChoice: true,
-    loginRequirement: true,
+    loginRequirement: false,
     vidyutIntegration: true,
   },
   packages: [

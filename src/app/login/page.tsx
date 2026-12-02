@@ -58,7 +58,7 @@ export default function LoginPage() {
   return (
     <>
       <Navbar />
-      <main className="flex min-h-[calc(100vh-5rem)] items-center bg-background py-16">
+      <main id="main-content" tabIndex={-1} className="flex min-h-[calc(100svh-5rem)] items-center bg-background py-16">
         <Container>
           <div className="mx-auto max-w-md rounded-3xl bg-white p-7 shadow-[0_16px_45px_rgba(11,37,90,.08)] sm:p-9">
             <p className="text-xs font-bold uppercase tracking-[.18em] text-[#b07d00]">Navtej account</p>

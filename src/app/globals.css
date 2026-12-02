@@ -24,6 +24,18 @@ body {
   color: var(--color-text-primary);
 }
 
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  font-size: 16px;
+}
+
+@media (max-width: 767px) {
+  body.has-mobile-action-bar {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+}
+
 h1 {
   font-weight: 800;
   letter-spacing: 0;

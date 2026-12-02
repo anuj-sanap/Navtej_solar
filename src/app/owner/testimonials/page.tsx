@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Container } from "@/components/ui/Container";
 import { OwnerHeader } from "@/components/owner/OwnerHeader";
+import { MapPinIcon } from "@/components/icons/ServiceIcons";
 
 interface TestimonialItem {
   id: string;
@@ -129,7 +130,7 @@ export default function OwnerTestimonialsPage() {
   return (
     <>
       <Navbar />
-      <main className="bg-background min-h-screen py-10 sm:py-16">
+      <main id="main-content" tabIndex={-1} className="bg-background min-h-screen py-10 sm:py-16">
         <Container>
           <OwnerHeader
             title="Customer Testimonials"
@@ -327,7 +328,7 @@ export default function OwnerTestimonialsPage() {
                               </span>
                             )}
                             {t.location && (
-                              <span className="text-text-secondary">📍 {t.location}</span>
+                              <span className="inline-flex items-center gap-1 text-text-secondary"><MapPinIcon className="h-4 w-4" /> {t.location}</span>
                             )}
                           </div>
                         </div>

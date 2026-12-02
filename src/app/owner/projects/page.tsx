@@ -6,6 +6,7 @@ import Image from "next/image";
 import { Navbar } from "@/components/layout/Navbar";
 import { Container } from "@/components/ui/Container";
 import { OwnerHeader } from "@/components/owner/OwnerHeader";
+import { CalculatorIcon, MapPinIcon } from "@/components/icons/ServiceIcons";
 
 interface ProjectItem {
   id: string;
@@ -256,7 +257,7 @@ export default function OwnerProjectsPage() {
   return (
     <>
       <Navbar />
-      <main className="bg-background min-h-screen py-10 sm:py-16">
+      <main id="main-content" tabIndex={-1} className="bg-background min-h-screen py-10 sm:py-16">
         <Container>
           <OwnerHeader
             title="Completed Projects"
@@ -496,9 +497,10 @@ export default function OwnerProjectsPage() {
                         <div className="relative h-20 w-24 shrink-0 overflow-hidden rounded-xl bg-slate-100 border border-slate-200">
                           <Image
                             src={proj.imageUrl || "/navtej-logo.jpeg"}
-                            alt={proj.title}
+                            alt={`${proj.title} solar project thumbnail`}
                             fill
                             className="object-cover"
+                            sizes="96px"
                           />
                           {images.length > 1 && (
                             <span className="absolute bottom-1 right-1 rounded-md bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-white">
@@ -515,12 +517,12 @@ export default function OwnerProjectsPage() {
                             </h3>
                           </div>
                           <p className="text-xs font-medium text-amber-700 mt-0.5">
-                            📍 {proj.location}
+                            <MapPinIcon className="mr-1 inline h-4 w-4" /> {proj.location}
                           </p>
                           <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
                             {proj.capacity && (
                               <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-700 font-medium">
-                                ⚡ {proj.capacity}
+                                <CalculatorIcon className="mr-1 inline h-4 w-4" /> {proj.capacity}
                               </span>
                             )}
                             {proj.category && (

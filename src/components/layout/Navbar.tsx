@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { navItems, menuBarItems, primaryCta, site } from "@/data/site";
 import { Container } from "@/components/ui/Container";
+import { SiteLogo } from "@/components/ui/SiteLogo";
+import { CalculatorIcon, ShieldIcon } from "@/components/icons/ServiceIcons";
 
 function isActive(pathname: string, href: string) {
   if (href.includes("#")) {
@@ -28,32 +29,85 @@ export function Navbar() {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [formFocused, setFormFocused] = useState(false);
+  const menuToggleRef = useRef<HTMLButtonElement>(null);
+  const menuDialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   // Close menu on route change
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
 
-  // Handle ESC key and lock body scroll while open
+  // Keep keyboard focus in the modal drawer and restore it to the menu toggle when closed.
   useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
+    if (!menuOpen) return;
+
+    const menuToggle = menuToggleRef.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeButtonRef.current?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
         setMenuOpen(false);
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+      const focusable = menuDialogRef.current?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusable?.length) {
+        event.preventDefault();
+        menuDialogRef.current?.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     }
 
-    if (menuOpen) {
-      document.body.style.overflow = "hidden";
-      window.addEventListener("keydown", handleKeyDown);
-    } else {
-      document.body.style.overflow = "";
-    }
-
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.body.style.overflow = "";
-      window.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+      menuToggle?.focus();
     };
   }, [menuOpen]);
+
+  useEffect(() => {
+    function handleFocusIn(event: FocusEvent) {
+      setFormFocused(event.target instanceof HTMLElement && event.target.matches("input, textarea, select"));
+    }
+
+    function handleFocusOut() {
+      requestAnimationFrame(() => {
+        setFormFocused(
+          document.activeElement instanceof HTMLElement &&
+            document.activeElement.matches("input, textarea, select")
+        );
+      });
+    }
+
+    document.addEventListener("focusin", handleFocusIn);
+    document.addEventListener("focusout", handleFocusOut);
+    return () => {
+      document.removeEventListener("focusin", handleFocusIn);
+      document.removeEventListener("focusout", handleFocusOut);
+    };
+  }, []);
+
+  useEffect(() => {
+    document.body.classList.toggle("has-mobile-action-bar", !menuOpen && !formFocused);
+    return () => document.body.classList.remove("has-mobile-action-bar");
+  }, [menuOpen, formFocused]);
 
   // Fetch authenticated user
   useEffect(() => {
@@ -91,25 +145,31 @@ export function Navbar() {
 
   return (
     <>
+      <a
+        href="#main-content"
+        className="fixed left-3 top-3 z-[120] -translate-y-20 rounded-lg bg-white px-4 py-3 text-sm font-bold text-brand-primary shadow-lg focus:translate-y-0"
+      >
+        Skip to content
+      </a>
       <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/95 backdrop-blur-xl">
-        <Container className="flex h-[4.5rem] items-center justify-between gap-4 lg:h-20">
+        <Container className="flex h-[4.5rem] items-center justify-between gap-2 lg:h-20">
           {/* Brand Logo */}
           <Link href="/" className="flex min-w-0 items-center gap-2.5 text-text-primary">
-            <Image
-              src="/navtej-logo.jpeg"
+            <SiteLogo
+              src={site.logo}
               alt={`${site.name} logo`}
-              priority
               width={240}
               height={96}
-              className="h-13 sm:h-15 w-auto object-contain"
+              sizes="(min-width: 1024px) 160px, (min-width: 640px) 144px, 128px"
+              className="h-11 w-auto max-w-[8rem] object-contain sm:h-12 sm:max-w-[9rem] lg:h-14"
             />
-            <span className="hidden max-w-[10rem] text-sm font-bold leading-tight text-brand-primary sm:block lg:max-w-none lg:text-base">
+            <span className="hidden max-w-[10rem] text-sm font-bold leading-tight text-brand-primary lg:block lg:max-w-none lg:text-base">
               Navtej Solartech Energy
             </span>
           </Link>
 
           {/* Primary Navbar Links */}
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
+          <nav className="hidden items-center gap-0.5 lg:flex lg:gap-1" aria-label="Primary">
             {navItems.map((item) => {
               const active = isActive(pathname, item.href);
 
@@ -117,7 +177,8 @@ export function Navbar() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`rounded-full px-4 py-2 text-[13px] font-semibold transition-all ${
+                  aria-current={active ? "page" : undefined}
+                  className={`inline-flex min-h-11 items-center rounded-full px-2.5 lg:px-3 py-2 text-xs lg:text-[13px] font-semibold transition-all ${
                     active
                       ? "bg-brand-primary text-white shadow-sm"
                       : "text-text-secondary hover:text-text-primary hover:bg-slate-100"
@@ -130,32 +191,44 @@ export function Navbar() {
           </nav>
 
           {/* Right Side: Auth details & Menu Toggle Button */}
-          <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             {/* Quick Admin Portal link if owner */}
             {user?.role === "owner" && (
               <Link
                 href="/owner/projects"
-                className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3.5 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 transition shadow-sm"
+                className="hidden lg:inline-flex min-h-11 items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3.5 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 transition shadow-sm"
               >
-                <span>🛡️ Admin Portal</span>
+                <ShieldIcon className="h-4 w-4" />
+                <span>Admin Portal</span>
               </Link>
             )}
 
-            {/* User greeting if logged in */}
-            {user && (
-              <span className="hidden text-xs font-semibold text-text-secondary xl:inline">
+            {user ? (
+              <span className="hidden text-xs font-semibold text-text-secondary lg:inline">
                 Hi, <strong className="text-brand-primary">{(user.name || user.email).split(" ")[0]}</strong>
               </span>
+            ) : (
+              <Link href="/login" className="hidden min-h-11 items-center px-1 text-xs font-semibold text-text-secondary hover:text-brand-primary lg:inline-flex">
+                Sign in
+              </Link>
             )}
+
+            <Link
+              href={primaryCta.href}
+              className="hidden min-h-11 items-center justify-center rounded-full bg-brand-primary px-4 text-xs font-bold text-white shadow-sm transition hover:bg-brand-primary-hover lg:inline-flex"
+            >
+              {primaryCta.label}
+            </Link>
 
             {/* Menu Button */}
             <button
               type="button"
+              ref={menuToggleRef}
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-expanded={menuOpen}
               aria-controls="right-side-menu"
               aria-label={menuOpen ? "Close menu" : "Open menu"}
-              className={`inline-flex items-center gap-2.5 rounded-full px-4 py-2 text-xs font-bold transition-all shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 ${
+              className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3 py-2 text-xs font-bold transition-all shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/20 lg:hidden ${
                 menuOpen
                   ? "bg-brand-primary text-white border border-brand-primary shadow-brand-primary/20"
                   : "bg-slate-100 text-brand-primary border border-slate-200 hover:bg-slate-200/80 hover:border-slate-300"
@@ -186,9 +259,9 @@ export function Navbar() {
 
       {/* FULL-HEIGHT RIGHT-SIDE DRAWER (RENDERED AT ROOT BODY LEVEL, NOT TRAPPED INSIDE HEADER) */}
       <div
-        className={`fixed inset-0 z-[100] transition-opacity duration-300 ${
-          menuOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
-        }`}
+        hidden={!menuOpen}
+        aria-hidden={!menuOpen}
+        className="fixed inset-0 z-[100]"
       >
         {/* Fullscreen Backdrop overlay */}
         <div
@@ -197,25 +270,25 @@ export function Navbar() {
           className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm"
         />
 
-        {/* Slide-out Drawer Panel (Takes true 100vh height and scrolls smoothly) */}
+        {/* Slide-out Drawer Panel */}
         <div
           id="right-side-menu"
+          ref={menuDialogRef}
           role="dialog"
           aria-modal="true"
           aria-label="Navigation Menu"
-          className={`fixed inset-y-0 right-0 z-[101] flex h-screen max-h-screen w-full max-w-sm flex-col bg-white shadow-2xl transition-transform duration-300 ease-in-out ${
-            menuOpen ? "translate-x-0" : "translate-x-full"
-          }`}
-          style={{ height: "100vh", maxHeight: "100dvh" }}
+          tabIndex={-1}
+          className="fixed inset-y-0 right-0 z-[101] flex h-[100svh] max-h-[100svh] w-full max-w-sm flex-col bg-white shadow-2xl"
         >
           {/* 1. DRAWER HEADER (Fixed at top) */}
           <div className="shrink-0 flex items-center justify-between border-b border-slate-100 px-5 py-4 bg-white shadow-sm">
             <div className="flex items-center gap-2.5">
-              <Image
-                src="/navtej-logo.jpeg"
+              <SiteLogo
+                src={site.logo}
                 alt={`${site.name} logo`}
                 width={40}
                 height={40}
+                sizes="40px"
                 className="h-9 w-auto rounded-lg object-contain"
               />
               <div>
@@ -226,11 +299,12 @@ export function Navbar() {
 
             <button
               type="button"
+              ref={closeButtonRef}
               onClick={() => setMenuOpen(false)}
               aria-label="Close menu"
-              className="rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
             >
-              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
@@ -246,32 +320,10 @@ export function Navbar() {
               WebkitOverflowScrolling: "touch",
             }}
           >
-            {/* 1. GET FREE QUOTE (Prominently featured) */}
-            <div>
-              <Link
-                href={primaryCta.href}
-                onClick={() => setMenuOpen(false)}
-                className="group flex flex-col rounded-2xl bg-gradient-to-r from-brand-primary via-[#0f2e6b] to-brand-primary p-4 text-white shadow-md shadow-brand-primary/15 transition hover:shadow-lg hover:-translate-y-0.5"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#ffd23f]">
-                    Instant Site Survey
-                  </span>
-                  <span className="text-base text-brand-secondary transition group-hover:translate-x-1">
-                    →
-                  </span>
-                </div>
-                <strong className="mt-1 text-lg font-bold">{primaryCta.label}</strong>
-                <p className="mt-1 text-xs text-white/75">
-                  Schedule a free survey in Nashik with subsidy guidance.
-                </p>
-              </Link>
-            </div>
-
-            {/* 2. FEATURED TOOLS (Calculator & About) */}
+            {/* Featured tools */}
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Featured Tools &amp; Info
+                Solar tools
               </p>
               <div className="mt-2.5 grid gap-2">
                 {menuBarItems.map((item) => {
@@ -282,14 +334,15 @@ export function Navbar() {
                       key={item.href}
                       href={item.href}
                       onClick={() => setMenuOpen(false)}
-                      className={`flex items-start gap-3 rounded-2xl border p-3.5 transition ${
+                      aria-current={active ? "page" : undefined}
+                      className={`flex min-h-11 items-start gap-3 rounded-2xl border p-3.5 transition ${
                         active
                           ? "border-brand-primary bg-blue-50/50"
                           : "border-slate-200/80 bg-slate-50/60 hover:bg-slate-100/80 hover:border-slate-300"
                       }`}
                     >
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm border border-slate-100 text-brand-primary font-bold text-lg">
-                        {isCalc ? "⚡" : "ℹ️"}
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm border border-slate-100 text-brand-primary">
+                        <CalculatorIcon className="h-5 w-5" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between">
@@ -312,7 +365,7 @@ export function Navbar() {
               </div>
             </div>
 
-            {/* 3. NAVIGATION LINKS */}
+            {/* Navigation links */}
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                 Quick Navigation
@@ -325,7 +378,8 @@ export function Navbar() {
                       key={item.href}
                       href={item.href}
                       onClick={() => setMenuOpen(false)}
-                      className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                      aria-current={active ? "page" : undefined}
+                      className={`flex min-h-11 items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
                         active
                           ? "bg-brand-primary text-white"
                           : "text-text-primary hover:bg-slate-100"
@@ -339,7 +393,7 @@ export function Navbar() {
               </nav>
             </div>
 
-            {/* 4. USER ACCOUNT & ADMIN PORTAL */}
+            {/* Account and admin links */}
             <div className="border-t border-slate-100 pt-5">
               {user ? (
                 <div className="rounded-2xl bg-slate-50 p-4 border border-slate-200">
@@ -353,16 +407,17 @@ export function Navbar() {
                     <Link
                       href="/owner/projects"
                       onClick={() => setMenuOpen(false)}
-                      className="mt-3 flex items-center justify-center gap-1.5 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-bold text-[#b07d00] hover:bg-amber-100 transition"
+                      className="mt-3 flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-bold text-[#b07d00] hover:bg-amber-100 transition"
                     >
-                      <span>🛡️ Admin Portal</span>
+                      <ShieldIcon className="h-4 w-4" />
+                      <span>Admin Portal</span>
                     </Link>
                   )}
 
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="mt-2.5 w-full rounded-xl border border-red-200 bg-white py-2 text-xs font-semibold text-red-600 hover:bg-red-50 transition"
+                    className="mt-2.5 min-h-11 w-full rounded-xl border border-red-200 bg-white py-2 text-xs font-semibold text-red-600 hover:bg-red-50 transition"
                   >
                     Log out
                   </button>
@@ -371,9 +426,9 @@ export function Navbar() {
                 <Link
                   href="/login"
                   onClick={() => setMenuOpen(false)}
-                  className="flex items-center justify-center rounded-xl bg-brand-primary px-4 py-2.5 text-center text-sm font-bold text-white shadow-sm hover:bg-brand-primary-hover transition"
+                  className="flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center text-sm font-semibold text-brand-primary hover:bg-slate-100 transition"
                 >
-                  Sign In / Register
+                  Sign in
                 </Link>
               )}
             </div>
@@ -388,19 +443,36 @@ export function Navbar() {
               href={`https://wa.me/${ownerPhone}`}
               target="_blank"
               rel="noreferrer"
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366] px-3 py-2.5 text-xs font-bold text-white shadow hover:bg-[#20ba59] transition"
+              className="min-h-11 flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366] px-3 py-2.5 text-xs font-bold text-white shadow hover:bg-[#20ba59] transition"
             >
               <span>WhatsApp</span>
             </a>
             <a
               href={`tel:+${ownerPhone}`}
-              className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-brand-primary hover:bg-slate-100 transition"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-brand-primary hover:bg-slate-100 transition"
             >
               Call Support
             </a>
           </div>
         </div>
       </div>
+      {!menuOpen && !formFocused && (
+        <nav
+          aria-label="Quick contact"
+          className="mobile-action-bar fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 gap-2 border-t border-slate-200 bg-white/95 px-3 pt-2 shadow-[0_-8px_24px_rgba(11,37,90,.08)] backdrop-blur md:hidden"
+          style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 0.5rem)" }}
+        >
+          <a href={`tel:+${ownerPhone}`} className="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-200 px-2 text-xs font-bold text-brand-primary">
+            Call
+          </a>
+          <a href={`https://wa.me/${ownerPhone}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#25D366] px-2 text-xs font-bold text-white">
+            WhatsApp
+          </a>
+          <Link href="/contact" className="inline-flex min-h-11 items-center justify-center rounded-full bg-brand-primary px-2 text-xs font-bold text-white">
+            Get Quote
+          </Link>
+        </nav>
+      )}
     </>
   );
 }

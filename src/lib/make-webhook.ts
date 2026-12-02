@@ -1,3 +1,5 @@
+import "server-only";
+
 const MAKE_WEBHOOK_URL =
   "https://hook.eu1.make.com/2q69i4g6sayev537okftbp6ib41p8gkh";
 
@@ -26,4 +28,3 @@ export async function sendToMakeWebhook(payload: MakeLeadPayload): Promise<void>
     // intentionally swallowed
   }
 }
-

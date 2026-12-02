@@ -45,7 +45,7 @@ export default function OwnerVisitsPage() {
   return (
     <>
       <Navbar />
-      <main className="bg-background py-10 sm:py-16">
+      <main id="main-content" tabIndex={-1} className="bg-background py-10 sm:py-16">
         <Container>
           <OwnerHeader
             title="Website Visitor Log"

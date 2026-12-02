@@ -5,14 +5,20 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Container } from "@/components/ui/Container";
 import { calculateSolar, getRecommendedSystemSize, type SolarCalculation } from "@/lib/calculator/calculate";
 import { solarCalculatorConfig } from "@/lib/calculator/config";
-import { sendToMakeWebhook } from "@/lib/make-webhook";
+import { SunMark } from "@/components/icons/ServiceIcons";
 
 function formatInr(val: number): string {
-  return `₹${Math.round(val).toLocaleString("en-IN")}`;
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(Math.round(val));
 }
 
 function formatNum(val: number): string {
-  return Number(val.toFixed(2)).toLocaleString("en-IN");
+  return new Intl.NumberFormat("en-IN", {
+    maximumFractionDigits: 2,
+  }).format(Number(val.toFixed(2)));
 }
 
 function Metric({ label, value, detail }: { label: string; value: string; detail?: string }) {
@@ -120,34 +126,23 @@ export default function CalculatorPage() {
 
     const payload = Object.fromEntries(formData.entries());
     const name = String(payload.name || "").trim();
-    const phone = String(payload.phone || "").trim();
-    const email = String(payload.email || "").trim();
-    const location = String(payload.location || "").trim();
-    const autoMessage = `Solar estimate calculation for monthly bill of ₹${monthlyBill.toLocaleString("en-IN")} with a ${result.systemSizeKw} kW package. Estimated cost: ₹${result.estimatedCostInr.toLocaleString("en-IN")}, Annual savings: ₹${result.annualSavingInr.toLocaleString("en-IN")}, New bill: ~₹${(result.newMonthlyBillInr ?? 0).toLocaleString("en-IN")}/mo.`;
+    const location = String(payload.location || "Nashik").trim();
+    const autoMessage = `Solar estimate calculation for monthly bill of ${formatInr(monthlyBill)} with a ${result.systemSizeKw} kW package. Estimated cost: ${formatInr(result.estimatedCostInr)}, Annual savings: ${formatInr(result.annualSavingInr)}, New bill: ~${formatInr(result.newMonthlyBillInr ?? 0)}/mo.`;
 
     try {
-      const [response] = await Promise.all([
-        fetch("/api/leads", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            ...payload,
-            location,
-            electricityBill: monthlyBill,
-            systemSizeKw: result.systemSizeKw,
-            message: autoMessage,
-            calculatorResult: result,
-          }),
-        }),
-        sendToMakeWebhook({
-          name,
-          phone,
-          email,
+      const response = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...payload,
+          location,
+          source: "calculator",
+          electricityBill: monthlyBill,
+          systemSizeKw: result.systemSizeKw,
           message: autoMessage,
-          page: "calculator",
-          timestamp: new Date().toISOString(),
+          calculatorResult: result,
         }),
-      ]);
+      });
 
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? "We could not send your request.");
@@ -172,7 +167,7 @@ export default function CalculatorPage() {
   return (
     <>
       <Navbar />
-      <main className="bg-background">
+      <main id="main-content" tabIndex={-1} className="bg-background">
         <section className="border-b border-border bg-white py-16 sm:py-24">
           <Container>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -180,7 +175,7 @@ export default function CalculatorPage() {
                 <p className="text-xs font-bold uppercase tracking-[.18em] text-[#b07d00]">
                   Solar Investment & Savings Calculator
                 </p>
-                <h1 className="mt-4 max-w-3xl text-5xl font-semibold leading-[1.05] text-brand-primary sm:text-6xl">
+                <h1 className="mt-4 max-w-3xl text-4xl font-semibold leading-[1.05] text-brand-primary sm:text-6xl">
                   Enter your bill. See your solar savings.
                 </h1>
                 <p className="mt-5 max-w-2xl text-base leading-7 text-text-secondary sm:text-lg">
@@ -203,7 +198,7 @@ export default function CalculatorPage() {
           <Container>
             <div className="grid gap-8 lg:grid-cols-[.78fr_1.22fr] lg:items-start">
               {/* Input Form */}
-              <form onSubmit={calculate} className="rounded-3xl bg-white p-6 shadow-[0_16px_45px_rgba(11,37,90,.08)] sm:p-8">
+              <form onSubmit={calculate} className="min-w-0 rounded-3xl bg-white p-6 shadow-[0_16px_45px_rgba(11,37,90,.08)] sm:p-8">
                 <div className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#b07d00] border border-amber-200/60 mb-3">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#b07d00]" />
                   Calculator Inputs
@@ -231,6 +226,7 @@ export default function CalculatorPage() {
                     <input
                       id="monthlyBillInput"
                       type="number"
+                      inputMode="numeric"
                       min={0}
                       max={100000}
                       step={100}
@@ -276,7 +272,7 @@ export default function CalculatorPage() {
                                 : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                               }`}
                           >
-                            ₹{preset.toLocaleString("en-IN")}
+                            {formatInr(preset)}
                           </button>
                         );
                       })}
@@ -340,17 +336,21 @@ export default function CalculatorPage() {
                 <p className="mt-4 text-xs leading-5 text-text-secondary">
                   Assumptions: MSEDCL residential slab rate (~₹8/kWh), 4 units/kW/day average Nashik solar generation, and 550W Mono PERC solar panels.
                 </p>
+                <p className="mt-2 text-xs leading-5 text-text-secondary">
+                  Estimates only. A site survey and final engineering review are required.
+                </p>
               </form>
 
               {/* Output Results */}
-              <section aria-live="polite" className="rounded-3xl bg-brand-primary p-6 text-white sm:p-8">
+              <section aria-live="polite" className="min-w-0 rounded-3xl bg-brand-primary p-6 text-white sm:p-8">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-bold uppercase tracking-[.18em] text-brand-secondary">
                     Your estimated results
                   </p>
                   {result?.billReductionPercent !== undefined && result.billReductionPercent > 0 && (
-                    <span className="rounded-full bg-emerald-500/20 border border-emerald-400/40 px-3 py-1 text-xs font-bold text-emerald-300">
-                      ⚡ Up to {result.billReductionPercent}% Bill Reduction
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-3 py-1 text-xs font-bold text-emerald-300">
+                      <SunMark className="h-4 w-4" />
+                      Up to {result.billReductionPercent}% Bill Reduction
                     </span>
                   )}
                 </div>
@@ -468,7 +468,7 @@ export default function CalculatorPage() {
                           </h3>
 
                           <p className="mt-2 max-w-md text-sm text-text-secondary leading-relaxed">
-                            Your <strong className="text-brand-primary">{result.systemSizeKw} kW</strong> rooftop solar calculation for <strong className="text-brand-primary">{submittedLeadInfo.location}</strong> with monthly bill of <strong className="text-brand-primary">₹{monthlyBill.toLocaleString("en-IN")}</strong> has been dispatched to our engineering team. We will contact you with subsidy details shortly.
+                            Your <strong className="text-brand-primary">{result.systemSizeKw} kW</strong> rooftop solar calculation for <strong className="text-brand-primary">{submittedLeadInfo.location}</strong> with monthly bill of <strong className="text-brand-primary">{formatInr(monthlyBill)}</strong> has been dispatched to our engineering team. We will contact you with subsidy details shortly.
                           </p>
 
                           <div className="mt-6 flex flex-col sm:flex-row gap-3">
@@ -492,9 +492,9 @@ export default function CalculatorPage() {
                         </div>
                       ) : (
                         <>
-                          <h3 className="text-xl font-semibold">Request a verified site proposal</h3>
+                          <h3 className="text-xl font-semibold">Send me the detailed quote</h3>
                           <p className="mt-1 text-sm text-text-secondary">
-                            Submit this calculation to our local team for rooftop inspection and accurate PM Surya Ghar subsidy processing.
+                            Share your contact details and our team will prepare a more detailed rooftop quote.
                           </p>
 
                           <form ref={leadFormRef} onSubmit={submitLead} className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -517,47 +517,18 @@ export default function CalculatorPage() {
                             <input
                               required
                               name="phone"
+                              type="tel"
+                              inputMode="numeric"
                               defaultValue={currentUser?.phone || ""}
                               placeholder="Phone number"
                               pattern="[0-9+() -]{10,20}"
                               className="rounded-xl border border-border px-4 py-3 text-sm outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10"
                             />
                             <input
-                              name="email"
-                              type="email"
-                              defaultValue={currentUser?.email || ""}
-                              placeholder="Email (optional)"
-                              className="rounded-xl border border-border px-4 py-3 text-sm outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10"
-                            />
-                            <input
-                              required
                               name="location"
-                              placeholder="Area / Location in Nashik"
-                              className="rounded-xl border border-border px-4 py-3 text-sm outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10"
+                              type="hidden"
+                              value="Nashik"
                             />
-
-                            {/* Pre-filled Monthly Bill in proposal */}
-                            <div className="relative">
-                              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Bill: ₹</span>
-                              <input
-                                name="electricityBill"
-                                type="number"
-                                value={monthlyBill}
-                                onChange={(e) => setMonthlyBill(Number(e.target.value) || 0)}
-                                placeholder="Monthly Bill"
-                                className="w-full rounded-xl border border-border pl-14 pr-4 py-3 text-sm outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10"
-                              />
-                            </div>
-
-                            <select
-                              name="contactMethod"
-                              defaultValue="whatsapp"
-                              className="rounded-xl border border-border bg-white px-4 py-3 text-sm outline-none focus:border-brand-primary"
-                            >
-                              <option value="whatsapp">Preferred contact: WhatsApp</option>
-                              <option value="phone">Preferred contact: Phone</option>
-                              <option value="email">Preferred contact: Email</option>
-                            </select>
 
                             <button
                               disabled={pending}

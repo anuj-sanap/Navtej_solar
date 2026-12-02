@@ -4,10 +4,18 @@ import { connectDatabase } from "@/lib/db";
 import { Lead } from "@/lib/models/Lead";
 import { calculateSolar } from "@/lib/calculator/calculate";
 import { sendWhatsAppNotification } from "@/lib/whatsapp";
+import { sendToMakeWebhook } from "@/lib/make-webhook";
+
+const PHONE_PATTERN = /^(?:(?:\+91|0)?[6-9]\d{9})$/;
+const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
+const RATE_LIMIT_MAX_REQUESTS = 5;
+const rateLimitByIp = new Map<string, { count: number; resetAt: number }>();
 
 const leadInput = z.object({
   name: z.string().trim().min(2, "Name is required").max(80),
-  phone: z.string().trim().min(10, "Valid phone number is required").max(25),
+  phone: z.string().trim().transform((phone) => phone.replace(/[\s()-]/g, "")).pipe(
+    z.string().regex(PHONE_PATTERN, "Enter a valid Indian mobile number.")
+  ),
   email: z.string().trim().email().optional().or(z.literal("")),
   location: z.string().trim().min(2, "Location is required").max(100),
   message: z.string().trim().max(2000).optional().or(z.literal("")),
@@ -19,11 +27,48 @@ const leadInput = z.object({
   source: z.string().optional(),
 });
 
-const localLeads: Array<Record<string, unknown>> = [];
+function rateLimitResponse(ip: string): NextResponse | null {
+  const now = Date.now();
+  for (const [key, entry] of rateLimitByIp) {
+    if (entry.resetAt <= now) rateLimitByIp.delete(key);
+  }
+
+  const current = rateLimitByIp.get(ip);
+  if (!current || current.resetAt <= now) {
+    rateLimitByIp.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return null;
+  }
+
+  if (current.count >= RATE_LIMIT_MAX_REQUESTS) {
+    const retryAfterSeconds = Math.max(1, Math.ceil((current.resetAt - now) / 1000));
+    return NextResponse.json(
+      { error: "Too many quote requests. Please try again later." },
+      { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
+    );
+  }
+
+  current.count += 1;
+  return null;
+}
+
+function getClientIp(request: Request): string {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip")?.trim() ||
+    "unknown"
+  );
+}
 
 export async function POST(request: Request) {
   try {
+    const limited = rateLimitResponse(getClientIp(request));
+    if (limited) return limited;
+
     const body = await request.json();
+    if (body && typeof body === "object" && "website" in body && body.website) {
+      return NextResponse.json({ ok: true }, { status: 201 });
+    }
+
     const parsed = leadInput.safeParse(body);
     if (!parsed.success) {
       const issue = parsed.error.issues[0]?.message ?? "Please check the form fields.";
@@ -64,10 +109,25 @@ export async function POST(request: Request) {
     };
 
     const database = await connectDatabase();
-    if (database) {
+    if (!database) {
+      return NextResponse.json(
+        {
+          error: "Quote requests are temporarily unavailable because enquiry storage is offline. Please call or WhatsApp us at +91 94032 77273.",
+        },
+        { status: 503 }
+      );
+    }
+
+    try {
       await Lead.create(leadRecord);
-    } else {
-      localLeads.push(leadRecord);
+    } catch (error) {
+      console.error("POST /api/leads database write failed:", error);
+      return NextResponse.json(
+        {
+          error: "We could not save your enquiry right now. Please call or WhatsApp us at +91 94032 77273.",
+        },
+        { status: 503 }
+      );
     }
 
     // Build direct WhatsApp message for the owner
@@ -103,6 +163,14 @@ export async function POST(request: Request) {
 
     // Dispatch directly to owner WhatsApp via server
     const dispatchResult = await sendWhatsAppNotification(whatsappText, ownerPhone);
+    await sendToMakeWebhook({
+      name,
+      phone,
+      email,
+      message: message || `Quote enquiry from ${location}`,
+      page: source,
+      timestamp: new Date().toISOString(),
+    });
 
     const whatsappUrl = `https://wa.me/${ownerPhone}?text=${encodeURIComponent(whatsappText)}`;
 
